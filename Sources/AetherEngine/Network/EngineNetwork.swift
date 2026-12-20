@@ -1,3 +1,5 @@
+// Modified 2026-12-20 for Catro to request .avStreaming on engine-owned sessions.
+
 import Foundation
 import Network
 
@@ -11,8 +13,7 @@ public enum EngineNetwork {
 
     /// The proxy configurations every network session of the engine is built with.
     ///
-    /// Empty, the default, is exactly the behaviour without this setting: no session is touched and
-    /// the system's own proxy settings apply as they always did.
+    /// An empty list leaves the system proxy settings in place.
     ///
     /// **Engine-wide, scoped by the configurations themselves.** Several of the engine's sessions are
     /// process-wide, and some fetches run before a load exists (a prewarm, a sidecar), so the list
@@ -68,10 +69,11 @@ public enum EngineNetwork {
         return _generation
     }
 
-    /// Puts the list on a configuration a session is about to be built from. With an empty list the
-    /// configuration is returned untouched, which is what keeps the default byte for byte what it was.
+    /// Mark the engine's media sessions as streaming before URLSession copies the configuration.
+    /// Apply any configured proxies independently of the network service type.
     @discardableResult
     static func configure(_ configuration: URLSessionConfiguration) -> URLSessionConfiguration {
+        configuration.networkServiceType = .avStreaming
         let configurations = proxyConfigurations
         if !configurations.isEmpty { configuration.proxyConfigurations = configurations }
         return configuration
