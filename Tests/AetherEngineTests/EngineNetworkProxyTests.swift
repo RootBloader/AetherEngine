@@ -1,3 +1,5 @@
+// Modified 2026-12-20 for Catro to test .avStreaming and host session isolation.
+
 import Foundation
 import Network
 import Testing
@@ -53,7 +55,7 @@ struct EngineNetworkProxyTests {
 
     // MARK: - The setting
 
-    @Test("No list is set by default, and a session configuration is left as it was")
+    @Test("An empty proxy list preserves the system proxy settings")
     func emptyByDefault() {
         #expect(EngineNetwork.proxyConfigurations.isEmpty)
         let configuration = EngineNetwork.configure(.ephemeral)
@@ -62,6 +64,17 @@ struct EngineNetworkProxyTests {
         let generation = EngineNetwork.generation
         EngineNetwork.proxyConfigurations = []
         #expect(EngineNetwork.generation == generation)
+    }
+
+    @Test("Playback readers request AV streaming without changing the host app's sessions")
+    func streamingServiceTypeIsScopedToTheEngine() {
+        #expect(URLSessionConfiguration.ephemeral.networkServiceType == .default)
+        for longLived in [false, true] {
+            let session = URLSession(configuration: AVIOReader.makeSessionConfig(longLived: longLived))
+            defer { session.invalidateAndCancel() }
+            #expect(session.configuration.networkServiceType == .avStreaming)
+        }
+        #expect(URLSessionConfiguration.ephemeral.networkServiceType == .default)
     }
 
     /// A configuration of its own every time. A `ProxyConfiguration` copied from another shares its
@@ -131,6 +144,7 @@ struct EngineNetworkProxyTests {
             let proxied = shared.lease()
             #expect(proxied !== direct)
             #expect(proxied.session.configuration.proxyConfigurations.count == 1)
+            #expect(proxied.session.configuration.networkServiceType == .avStreaming)
             #expect(shared.lease() === proxied)
             // A reader that was built before the change is still on the old session and makes its
             // next request there. An invalidated session would raise here.
